@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Mega Hide &amp; Seek Tag</title>
 <style>
   :root {
@@ -29,6 +29,7 @@
   .screen {
     position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 18px; text-align: center;
+    overflow-y: auto;
     background: radial-gradient(circle at 50% 40%, rgba(31, 58, 70, 0.92), rgba(6, 14, 18, 0.97));
     backdrop-filter: blur(6px);
     transition: opacity .35s ease;
@@ -135,6 +136,91 @@
   @keyframes toastIn { from { opacity: 0; transform: translateY(-6px); } }
   @keyframes toastOut { to { opacity: 0; transform: translateY(-6px); } }
 
+  /* ---------------- touch / mobile ---------------- */
+  #c { touch-action: none; }
+  #btn-pause {
+    position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right));
+    width: 44px; height: 44px; border-radius: 50%;
+    pointer-events: auto; display: none; align-items: center; justify-content: center;
+    font-family: inherit; font-size: 12px; color: var(--cream);
+    background: rgba(8,20,26,.72); border: 1px solid rgba(255,255,255,.18);
+  }
+  body.touch #btn-pause { display: flex; }
+  #touchUI { display: none; }
+  body.touch #touchUI { display: block; }
+  #stick {
+    position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom));
+    width: 140px; height: 140px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.16); background: rgba(8,20,26,.30);
+    pointer-events: auto; touch-action: none;
+  }
+  #stickKnob {
+    position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px;
+    border-radius: 50%; background: rgba(159,211,227,.45); border: 2px solid rgba(255,255,255,.45);
+    box-shadow: 0 4px 16px rgba(0,0,0,.35); will-change: transform;
+  }
+  #actionPad {
+    position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(2, 66px); gap: 10px; pointer-events: auto;
+  }
+  .tbtn {
+    width: 66px; height: 66px; border-radius: 50%; font-family: inherit; font-size: 11px;
+    font-weight: 800; letter-spacing: .05em; color: var(--cream); touch-action: none;
+    background: rgba(8,20,26,.62); border: 2px solid rgba(255,255,255,.22);
+  }
+  .tbtn:active { background: rgba(159,211,227,.28); }
+  .tbtn.on { background: rgba(47,125,109,.8); border-color: #63c9a9; }
+  #btn-attack {
+    display: none; grid-column: span 2; width: auto; height: 54px; border-radius: 999px;
+    color: #ffb3a1; border-color: rgba(224,85,63,.7);
+  }
+  body.is-hunter #btn-attack { display: block; }
+  .touchHelp { display: none; font-size: 12px; opacity: .7; max-width: 540px; line-height: 1.6; }
+
+  @media (max-width: 820px) {
+    #topbar {
+      top: calc(10px + env(safe-area-inset-top));
+      left: 50%; transform: translateX(-50%); gap: 5px;
+    }
+    .pill { padding: 4px 10px; font-size: 10px; letter-spacing: .06em; }
+    #btn-pause { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 38px; height: 38px; }
+    #minimap {
+      width: 92px; height: 92px; left: 12px;
+      top: calc(58px + env(safe-area-inset-top)); bottom: auto; border-radius: 10px;
+    }
+    #vitals { top: calc(158px + env(safe-area-inset-top)); left: 12px; bottom: auto; transform: none; width: 148px; }
+    #poseRow { flex-wrap: wrap; gap: 4px; margin-top: 8px; justify-content: flex-start; }
+    .poseChip { font-size: 9px; padding: 2px 6px; }
+    #prompt { bottom: 190px; font-size: 12px; white-space: normal; max-width: 72vw; text-align: center; }
+    #hiddenBadge { top: calc(58px + env(safe-area-inset-top)); letter-spacing: .2em; font-size: 11px; }
+    #toast { top: calc(96px + env(safe-area-inset-top)); }
+    #spotted { font-size: 30px; }
+    #crosshair { display: none; }
+    .roles .role { width: min(88vw, 360px); padding: 16px; }
+    .controls { display: none; }
+    body.touch .touchHelp { display: block; }
+    .screen {
+      gap: 12px; padding: 18px;
+      padding-top: calc(18px + env(safe-area-inset-top));
+      padding-bottom: calc(18px + env(safe-area-inset-bottom));
+      justify-content: flex-start;
+    }
+    .screen h1 { margin-top: auto; }
+    .screen .btnRow:last-child { margin-bottom: auto; }
+    #end h2 { font-size: 30px; }
+  }
+  @media (max-height: 460px) {
+    #stick { width: 112px; height: 112px; bottom: 16px; }
+    #stickKnob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
+    #actionPad { grid-template-columns: repeat(2, 54px); gap: 8px; }
+    .tbtn { width: 54px; height: 54px; font-size: 10px; }
+    #btn-attack { width: auto; height: 46px; }
+    #minimap { width: 76px; height: 76px; top: calc(52px + env(safe-area-inset-top)); }
+    #vitals { top: calc(132px + env(safe-area-inset-top)); width: 130px; }
+    #prompt { bottom: 140px; }
+  }
+
   #end h2 { font-size: clamp(30px, 5vw, 58px); margin: 0; letter-spacing: .06em; text-transform: uppercase; }
   #end p { margin: 0; opacity: .8; }
   .btnRow { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
@@ -171,6 +257,7 @@
       <div><b>E</b> hide / check spot</div><div><b>Click</b> knife swing</div>
       <div><b>Space</b> jump &middot; climb</div><div><b>M</b> map &middot; <b>Esc</b> pause</div>
     </div>
+    <p class="touchHelp">On a phone: left thumb moves, drag anywhere to look, and the round buttons are POSE · USE · JUMP · RUN — plus TAG when you're the hunter. Turn the phone sideways for the best view.</p>
     <p class="footnote">Cabinets, under tables, wall niches, crevasses, hedges, lockers — the whole manor is hiding space. Crouch or bundle up to fit, climb the trellis to the catwalk, and don't let the hunter hear you sprint.</p>
   </div>
 
@@ -190,11 +277,22 @@
     <div id="spotted">SPOTTED!</div>
     <div id="crosshair"></div>
     <div id="toast"></div>
+    <button id="btn-pause" aria-label="Pause">❚❚</button>
+    <div id="touchUI">
+      <div id="stick"><div id="stickKnob"></div></div>
+      <div id="actionPad">
+        <button class="tbtn" id="btn-sprint">RUN</button>
+        <button class="tbtn" id="btn-jump">JUMP</button>
+        <button class="tbtn" id="btn-pose">POSE</button>
+        <button class="tbtn" id="btn-use">USE</button>
+        <button class="tbtn" id="btn-attack">TAG</button>
+      </div>
+    </div>
   </div>
 
   <div id="pause" class="screen hidden">
     <h2 style="margin:0;font-size:34px;letter-spacing:.1em;text-transform:uppercase">Paused</h2>
-    <p style="margin:0;opacity:.7">Click resume to jump back in.</p>
+    <p style="margin:0;opacity:.7">Tap resume to jump back in.</p>
     <div class="btnRow">
       <button id="btn-resume" class="big primary">Resume</button>
       <button id="btn-quit" class="big">Quit to menu</button>

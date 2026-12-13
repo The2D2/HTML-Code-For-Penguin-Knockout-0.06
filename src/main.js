@@ -12,8 +12,18 @@ const sfx = new Sfx();
 
 // ---------------------------------------------------------------- renderer
 const canvas = document.getElementById('c');
+// Touch UI on real touch devices, and on narrow screens (phone-sized previews).
+function detectTouch() {
+  return ('ontouchstart' in window) || navigator.maxTouchPoints > 0
+    || window.matchMedia('(pointer: coarse)').matches
+    || window.innerWidth <= 820
+    || new URLSearchParams(location.search).has('touch');
+}
+let touchMode = detectTouch();
+document.body.classList.toggle('touch', touchMode);
+
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touchMode ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -25,7 +35,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b171d);
 scene.fog = new THREE.Fog(0x0b171d, 46, 140);
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.08, 320);
+const camera = new THREE.PerspectiveCamera(touchMode ? 72 : 62, window.innerWidth / window.innerHeight, 0.08, 320);
 camera.position.set(0, 6, 16);
 
 scene.add(new THREE.HemisphereLight(0xc4dde6, 0x1a2a26, 1.35));
@@ -35,7 +45,7 @@ scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xfff0d2, 2.2);
 sun.position.set(28, 48, 20);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(touchMode ? 512 : 1024, touchMode ? 512 : 1024);
 sun.shadow.camera.left = -40;
 sun.shadow.camera.right = 40;
 sun.shadow.camera.top = 40;
@@ -73,6 +83,7 @@ const game = {
 };
 
 const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
+const touch = { active: false, mx: 0, mz: 0, sprint: false };
 let camYaw = 0;
 let camPitch = 0.24;
 let pointerLocked = false;
@@ -150,6 +161,7 @@ function startRound(role) {
   game.player = player;
   camYaw = player.yaw;
   camPitch = 0.24;
+  resetTouch();
 
   UI.setRole(role);
   UI.setAlive(game.hiders().length);
@@ -289,14 +301,26 @@ function updatePlayer(dt) {
 
   p.attackCd = Math.max(0, p.attackCd - dt);
 
+  // movement input — keyboard, or the left thumb stick on touch
+  let fwd = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
+  let strafe = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+  let inputMag = 1;
+  if (touch.active) {
+    fwd = -touch.mz;
+    strafe = touch.mx;
+    inputMag = Math.min(1, Math.hypot(touch.mx, touch.mz));
+  }
+  const wantUp = keys.w || keys.space || fwd > 0.35;
+  const wantDown = keys.s || fwd < -0.35;
+
   // climbing
   const lad = ladderAt(world, p.pos.x, p.pos.z, p.pos.y);
-  if (lad && (keys.w || keys.space || p.climbing)) {
+  if (lad && (wantUp || p.climbing)) {
     p.climbing = true;
     p.moving = true;
     p.speed = 3.2;
-    if (keys.w || keys.space) p.pos.y = Math.min(lad.top, p.pos.y + 3.2 * dt);
-    if (keys.s) {
+    if (wantUp) p.pos.y = Math.min(lad.top, p.pos.y + 3.2 * dt);
+    if (wantDown) {
       p.pos.y = Math.max(0, p.pos.y - 3.0 * dt);
       if (p.pos.y <= 0.01) { p.climbing = false; }
     }
@@ -313,8 +337,6 @@ function updatePlayer(dt) {
     p.climbing = false;
   }
 
-  const fwd = (keys.w ? 1 : 0) - (keys.s ? 1 : 0);
-  const strafe = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
   const pose = POSES[p.pose] || POSES.stand;
 
   if (fwd || strafe) {
@@ -322,10 +344,10 @@ function updatePlayer(dt) {
     let dx = fwd * sin + strafe * cos;
     let dz = fwd * cos - strafe * sin;
     const base = p.role === 'hunter' ? CONFIG.hunterWalk : CONFIG.hiderWalk;
-    let speed = base * pose.speed;
-    const wantSprint = keys.shift && p.stamina > CONFIG.staminaMinToSprint && p.pose === 'stand';
+    let speed = base * pose.speed * Math.max(0.45, inputMag);
+    const wantSprint = (keys.shift || touch.sprint) && p.stamina > CONFIG.staminaMinToSprint && p.pose === 'stand';
     if (wantSprint) {
-      speed = (p.role === 'hunter' ? CONFIG.hunterSprint : CONFIG.hiderSprint) * pose.speed;
+      speed = (p.role === 'hunter' ? CONFIG.hunterSprint : CONFIG.hiderSprint) * pose.speed * Math.max(0.45, inputMag);
       p.stamina = Math.max(0, p.stamina - CONFIG.staminaDrain * dt);
       p.sprinting = true;
     } else {
@@ -430,20 +452,22 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- HUD
+const keyLabel = (k) => `<kbd>${touchMode ? ({ E: 'USE', W: '▲' }[k] || k) : k}</kbd>`;
+
 function updatePrompt() {
   const p = game.player;
   if (!p || p.caught) { UI.setPrompt(null); return; }
-  if (p.hidden) { UI.setPrompt('<kbd>E</kbd> leave this spot'); return; }
+  if (p.hidden) { UI.setPrompt(`${keyLabel('E')} leave this spot`); return; }
 
   const spot = nearestSpot(p, 2.7);
   if (p.role === 'hunter') {
-    if (spot) { UI.setPrompt(`<kbd>E</kbd> check ${spot.name.toLowerCase()}`); return; }
-    if (ladderAt(world, p.pos.x, p.pos.z, p.pos.y)) { UI.setPrompt('<kbd>W</kbd> climb'); return; }
+    if (spot) { UI.setPrompt(`${keyLabel('E')} check ${spot.name.toLowerCase()}`); return; }
+    if (ladderAt(world, p.pos.x, p.pos.z, p.pos.y)) { UI.setPrompt(`${keyLabel('W')} climb`); return; }
     UI.setPrompt(null);
     return;
   }
-  if (spot && !spot.occupied) { UI.setPrompt(`<kbd>E</kbd> hide in ${spot.name.toLowerCase()}`); return; }
-  if (ladderAt(world, p.pos.x, p.pos.z, p.pos.y)) { UI.setPrompt('<kbd>W</kbd> climb'); return; }
+  if (spot && !spot.occupied) { UI.setPrompt(`${keyLabel('E')} hide in ${spot.name.toLowerCase()}`); return; }
+  if (ladderAt(world, p.pos.x, p.pos.z, p.pos.y)) { UI.setPrompt(`${keyLabel('W')} climb`); return; }
   UI.setPrompt(null);
 }
 
@@ -551,6 +575,7 @@ function frame(now) {
 
 // ---------------------------------------------------------------- input
 function requestLock() {
+  if (touchMode) return;
   if (document.pointerLockElement) return;
   const p = canvas.requestPointerLock();
   if (p && p.catch) p.catch(() => {});
@@ -565,6 +590,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 canvas.addEventListener('mousedown', (e) => {
+  if (touchMode) return;
   if (e.button !== 0) return;
   if (game.state !== 'playing') return;
   if (!pointerLocked) requestLock();
@@ -623,6 +649,109 @@ window.addEventListener('blur', () => {
   keys.w = keys.a = keys.s = keys.d = keys.shift = keys.space = false;
 });
 
+// ---------------------------------------------------------------- touch controls
+const stickEl = document.getElementById('stick');
+const knobEl = document.getElementById('stickKnob');
+const sprintBtn = document.getElementById('btn-sprint');
+const STICK_R = 46;
+let stickPointer = null;
+
+function applyStick(e) {
+  const r = stickEl.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const len = Math.hypot(dx, dy) || 1;
+  const cl = Math.min(len, STICK_R);
+  dx = (dx / len) * cl;
+  dy = (dy / len) * cl;
+  knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+  touch.mx = dx / STICK_R;
+  touch.mz = dy / STICK_R;
+  touch.active = Math.hypot(touch.mx, touch.mz) > 0.14;
+}
+
+function releaseStick() {
+  stickPointer = null;
+  knobEl.style.transform = '';
+  touch.mx = touch.mz = 0;
+  touch.active = false;
+}
+
+function resetTouch() {
+  releaseStick();
+  touch.sprint = false;
+  sprintBtn.classList.remove('on');
+}
+
+stickEl.addEventListener('pointerdown', (e) => {
+  if (game.state !== 'playing' || stickPointer !== null) return;
+  e.preventDefault();
+  stickPointer = e.pointerId;
+  try { stickEl.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+  applyStick(e);
+});
+stickEl.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== stickPointer) return;
+  e.preventDefault();
+  applyStick(e);
+});
+stickEl.addEventListener('pointerup', (e) => { if (e.pointerId === stickPointer) releaseStick(); });
+stickEl.addEventListener('pointercancel', (e) => { if (e.pointerId === stickPointer) releaseStick(); });
+
+// drag anywhere on the world to look; a quick tap tags when you're the hunter
+let lookPointer = null, lookX = 0, lookY = 0, lookMoved = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!touchMode || game.state !== 'playing' || lookPointer !== null) return;
+  lookPointer = e.pointerId;
+  lookX = e.clientX; lookY = e.clientY; lookMoved = 0;
+});
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== lookPointer) return;
+  const dx = e.clientX - lookX, dy = e.clientY - lookY;
+  lookX = e.clientX; lookY = e.clientY;
+  lookMoved += Math.abs(dx) + Math.abs(dy);
+  camYaw -= dx * 0.006;
+  camPitch = Math.max(-0.18, Math.min(1.1, camPitch + dy * 0.004));
+});
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerId !== lookPointer) return;
+  if (lookMoved < 12 && game.player && game.player.role === 'hunter') playerAttack();
+  lookPointer = null;
+});
+window.addEventListener('pointercancel', (e) => { if (e.pointerId === lookPointer) lookPointer = null; });
+
+function onTap(id, fn) {
+  document.getElementById(id).addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (game.state === 'playing') fn();
+  });
+}
+onTap('btn-pose', cyclePose);
+onTap('btn-use', interact);
+onTap('btn-jump', tryJump);
+onTap('btn-attack', playerAttack);
+
+sprintBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  touch.sprint = !touch.sprint;
+  sprintBtn.classList.toggle('on', touch.sprint);
+});
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+  if (game.state !== 'playing') return;
+  game.state = 'pause';
+  releaseStick();
+  UI.showScreen('pause');
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game.state === 'playing') {
+    game.state = 'pause';
+    releaseStick();
+    UI.showScreen('pause');
+  }
+});
+
 // ---------------------------------------------------------------- menus
 document.getElementById('btn-hunter').addEventListener('click', () => { sfx.ensure(); sfx.click(); startRound('hunter'); });
 document.getElementById('btn-hider').addEventListener('click', () => { sfx.ensure(); sfx.click(); startRound('hider'); });
@@ -648,6 +777,12 @@ document.getElementById('btn-quit').addEventListener('click', () => {
 });
 
 window.addEventListener('resize', () => {
+  const t = detectTouch();
+  if (t !== touchMode) {
+    touchMode = t;
+    document.body.classList.toggle('touch', touchMode);
+    camera.fov = touchMode ? 72 : 62;
+  }
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);

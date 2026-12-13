@@ -65,6 +65,7 @@ export function setRole(role) {
   refs.rolePill.textContent = role === 'hunter' ? 'Hunter' : 'Hider';
   refs.rolePill.className = `pill ${role}`;
   refs.crosshair.classList.toggle('show', role === 'hunter');
+  document.body.classList.toggle('is-hunter', role === 'hunter');
 }
 
 export function setTimer(sec) {
