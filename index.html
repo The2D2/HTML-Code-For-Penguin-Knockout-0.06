@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Penguin Knockout</title>
+    <meta
+      name="description"
+      content="Penguins pop up from the ice and you knock them out. Chain hits for a bigger combo before the clock runs out."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='52' r='44' fill='%2322313f'/%3E%3Cellipse cx='50' cy='54' rx='28' ry='34' fill='%23f7fbff'/%3E%3Ccircle cx='40' cy='42' r='6' fill='%23fff'/%3E%3Ccircle cx='60' cy='42' r='6' fill='%23fff'/%3E%3Ccircle cx='40' cy='43' r='3' fill='%230b1524'/%3E%3Ccircle cx='60' cy='43' r='3' fill='%230b1524'/%3E%3Cpath d='M44 54 L56 54 L50 64 Z' fill='%23ff9f1c'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <div class="game-shell">
+      <header class="hud">
+        <div class="hud-stat">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="score">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Best</span>
+          <span class="hud-value hud-best" id="best">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Time</span>
+          <span class="hud-value" id="time">60</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Combo</span>
+          <span class="hud-value hud-combo" id="combo">&times;1</span>
+        </div>
+        <div class="hud-actions">
+          <button class="icon-btn" id="sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false">
+            &#128266;
+          </button>
+          <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause game">&#10074;&#10074;</button>
+        </div>
+      </header>
+
+      <div class="stage" id="stage">
+        <canvas id="game" aria-label="Penguin Knockout playfield"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="panel">
+            <p class="eyebrow" id="overlay-eyebrow">Arctic arcade</p>
+            <h1 id="overlay-title">Penguin Knockout</h1>
+            <p class="overlay-text" id="overlay-text">
+              Knock out as many penguins as you can in 60 seconds. Golden penguins are worth triple and add time.
+              Leave the grumpy walrus alone.
+            </p>
+            <button class="primary-btn" id="overlay-btn" type="button">Play</button>
+            <p class="hint">Click or tap a penguin &middot; Keys 1&ndash;9 work too &middot; Esc pauses</p>
+          </div>
+        </div>
+      </div>
+
+      <p class="footer-note">Chain hits to grow your combo &mdash; one escaped penguin resets it.</p>
+    </div>
+
+    <script type="module" src="js/game.js"></script>
+  </body>
+</html>
